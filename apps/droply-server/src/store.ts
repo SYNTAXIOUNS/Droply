@@ -10,7 +10,8 @@ export interface OAuthTransactionRecord {
   desktopCodeChallenge: string;
   providerState: string;
   providerCodeVerifier?: string;
-  redirectMode: 'deep_link' | 'loopback';
+  redirectMode: 'deep_link' | 'loopback' | 'web_callback';
+  webOrigin?: string;
   loopbackPort?: number;
   expiresAt: number;
   consumedAt?: number;
@@ -23,6 +24,7 @@ export interface HandoffRecord {
   desktopState: string;
   desktopCodeChallenge: string;
   encryptedBundle: string;
+  webOrigin?: string;
   expiresAt: number;
   consumedAt?: number;
 }

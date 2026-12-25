@@ -1,5 +1,7 @@
 import { Hono } from 'hono';
 import { cors } from 'hono/cors';
+import { bodyLimit } from 'hono/body-limit';
+import { MAX_PILOT_BYTES, pilotOrigin, PilotError, uploadPrivateVideo, YouTubePilotSessions } from './youtubePilot.js';
 import { z } from 'zod';
 import {
   PLATFORMS,
@@ -37,7 +39,7 @@ const START_AUTH_SCHEMA = z.object({
   codeChallenge: z.string().min(43).max(128),
   codeChallengeMethod: z.literal('S256'),
   state: z.string().min(16).max(128),
-  redirectMode: z.enum(['deep_link', 'loopback']).optional().default('deep_link'),
+  redirectMode: z.enum(['deep_link', 'loopback', 'web_callback']).optional().default('deep_link'),
   loopbackPort: z.number().int().min(1024).max(65535).optional()
 });
 
@@ -117,6 +119,7 @@ function createRateLimiter(maxRequests: number, windowMs: number) {
 
 export function createApp(config: ServerConfig, store: ServerStore) {
   const app = new Hono();
+  const pilot = new YouTubePilotSessions();
 
   app.use(
     '*',
@@ -131,6 +134,46 @@ export function createApp(config: ServerConfig, store: ServerStore) {
   );
 
   app.use('/auth/*', createRateLimiter(30, 60_000));
+  app.use('/auth/*', bodyLimit({ maxSize: 16 * 1024 }));
+  app.use('/pilot/*', async (c, next) => {
+    if (!pilotOrigin(config, c.req.header('Origin'))) return c.json(jsonError('PILOT_DISABLED', 'Pilot YouTube hanya tersedia di browser lokal yang diizinkan.'), 403);
+    c.header('Cache-Control', 'no-store');
+    await next();
+  });
+  app.post('/pilot/youtube/disconnect', (c) => {
+    pilot.disconnect(c.req.header('Authorization')?.replace(/^Bearer /, '') ?? '', c.req.header('Origin')!);
+    return c.json({ disconnected: true });
+  });
+  app.post('/pilot/youtube/upload', async (c) => {
+    const session = pilot.get(c.req.header('Authorization')?.replace(/^Bearer /, '') ?? '', c.req.header('Origin')!);
+    if (!session) return c.json(jsonError('PILOT_SESSION_EXPIRED', 'Hubungkan kembali akun YouTube.'), 401);
+    if (session.busy) return c.json(jsonError('PILOT_BUSY', 'Satu upload sudah berjalan.'), 409);
+    session.busy = true;
+    try {
+      return await bodyLimit({ maxSize: MAX_PILOT_BYTES + 64 * 1024,
+        onError: (ctx) => ctx.json(jsonError('PILOT_BAD_MEDIA', 'Ukuran video melebihi batas pilot 50 MB.'), 413)
+      })(c, async () => {
+        const form = await c.req.formData().catch(() => null);
+        const file = form?.get('video');
+        const title = form?.get('title');
+        const description = form?.get('description');
+        const madeForKids = form?.get('madeForKids');
+        if (!(file instanceof Blob) || typeof title !== 'string' || typeof description !== 'string' || (madeForKids !== 'true' && madeForKids !== 'false')) {
+          c.res = c.json(jsonError('PILOT_BAD_METADATA', 'Data video atau pilihan audiens belum lengkap.'), 400);
+          return;
+        }
+        try {
+          const result = await uploadPrivateVideo({ file, title, description, madeForKids: madeForKids === 'true', accessToken: session.accessToken });
+          c.res = c.json(result, 201);
+        } catch (err) {
+          if (!(err instanceof PilotError)) throw err;
+          c.res = c.json(jsonError(err.code, err.message), err.code === 'LIVE_STATUS_UNKNOWN' ? 502 : 400);
+        }
+      });
+    } finally {
+      session.busy = false;
+    }
+  });
   app.use('/license/*', createRateLimiter(30, 60_000));
   app.use('/ai/*', createRateLimiter(20, 60_000));
 
@@ -147,6 +190,7 @@ export function createApp(config: ServerConfig, store: ServerStore) {
       ok: true,
       service: 'droply-server',
       version: '0.1.0',
+      youtubePilot: Boolean(pilotOrigin(config, c.req.header('Origin')) && config.google.clientId && config.google.clientSecret),
       providers: {
         youtube: Boolean(config.google.clientId && config.google.clientSecret),
         instagram: Boolean(config.meta.appId && config.meta.appSecret),
@@ -229,6 +273,10 @@ export function createApp(config: ServerConfig, store: ServerStore) {
       );
     }
 
+    const webOrigin = parsed.data.redirectMode === 'web_callback' ? pilotOrigin(config, c.req.header('Origin')) : undefined;
+    if (parsed.data.redirectMode === 'web_callback' && (!webOrigin || platform !== 'youtube' || !config.google.clientSecret)) {
+      return c.json(jsonError('PILOT_DISABLED', 'Pilot YouTube belum diaktifkan untuk origin ini.'), 403);
+    }
     const providerState = randomToken(24);
     let plan;
     try {
@@ -250,6 +298,7 @@ export function createApp(config: ServerConfig, store: ServerStore) {
       providerState,
       providerCodeVerifier: plan.providerCodeVerifier,
       redirectMode: parsed.data.redirectMode,
+      webOrigin,
       loopbackPort: parsed.data.loopbackPort,
       expiresAt
     });
@@ -290,7 +339,11 @@ export function createApp(config: ServerConfig, store: ServerStore) {
       tx.redirectMode === 'loopback' && tx.loopbackPort
         ? `http://127.0.0.1:${tx.loopbackPort}/callback`
         : config.desktopDeepLink;
-    const target = new URL(redirectBase);
+    const webOrigin = tx.redirectMode === 'web_callback' ? pilotOrigin(config, tx.webOrigin) : undefined;
+    if (tx.redirectMode === 'web_callback' && !webOrigin) return c.text('Pilot tidak aktif.', 403);
+    c.header('Cache-Control', 'no-store');
+    c.header('Referrer-Policy', 'no-referrer');
+    const target = new URL(webOrigin ? `${webOrigin}/oauth/callback` : redirectBase);
     target.searchParams.set('platform', platform);
     target.searchParams.set('state', tx.desktopState);
 
@@ -319,6 +372,7 @@ export function createApp(config: ServerConfig, store: ServerStore) {
         desktopState: tx.desktopState,
         desktopCodeChallenge: tx.desktopCodeChallenge,
         encryptedBundle,
+        webOrigin,
         expiresAt: Date.now() + HANDOFF_TTL_MS
       });
 
@@ -355,12 +409,23 @@ export function createApp(config: ServerConfig, store: ServerStore) {
       return c.json(jsonError('PKCE_MISMATCH', 'Verifikasi PKCE gagal.'), 401);
     }
 
+    if (record.webOrigin && pilotOrigin(config, c.req.header('Origin')) !== record.webOrigin) {
+      return c.json(jsonError('PILOT_ORIGIN_MISMATCH', 'Sesi OAuth harus diselesaikan di origin asal.'), 403);
+    }
     store.consumeHandoff(record.code);
+    c.header('Cache-Control', 'no-store');
     const bundle = decryptJson<OAuthTokenBundle>(
       record.encryptedBundle,
       config.tokenEncryptionKey,
       `${record.code}:${record.desktopState}:${platform}`
     );
+    if (record.webOrigin) {
+      try { return c.json(pilot.connect(bundle, record.webOrigin)); }
+      catch (err) {
+        if (err instanceof PilotError) return c.json(jsonError(err.code, err.message), 403);
+        throw err;
+      }
+    }
     return c.json(bundle);
   });
 

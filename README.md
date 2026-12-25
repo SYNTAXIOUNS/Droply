@@ -52,7 +52,8 @@ Droply/
 ## Branch dan Rilis
 
 - `staging`: demo untuk pratinjau dan simulasi antrean, tanpa OAuth atau publikasi live dari UI.
-- `main`: rilis yang lolos review. Perubahan yang memakai akun sungguhan diuji di branch kandidat sebelum digabung. GitHub Actions menjalankan tes dan build tanpa kredensial.
+- `main`: rilis yang lolos review. GitHub Actions menjalankan tes dan build tanpa kredensial.
+- `release/youtube-pilot`: kandidat uji satu video YouTube Private. Ikuti [panduan konfigurasi pilot](docs/YOUTUBE_PILOT.md).
 
 ## Cara Menjalankan
 
@@ -88,7 +89,7 @@ npm run dev:desktop
 ```
 Buka `http://localhost:5173`. Untuk mencoba alur batch, gunakan akun demo yang sudah tersedia, pilih skenario **Simulasi 429** lalu klik **Tes Simulasi (Dry-Run)**. Video tidak wajib untuk simulasi, tetapi memasukkan dua video memungkinkan pemeriksaan `{{judul}}` (default nama file), `{{urutan_batch}}` (urutan video), override video × akun, dan cover per video. Di Queue Anda bisa menjeda target yang sedang antre maupun berjalan, lalu melanjutkan dari checkpoint byte simulasi. Retry manual mengulang target gagal dengan skenario Normal.
 
-Dry-Run tidak memanggil API platform dan tidak menghasilkan tautan posting asli. Di aplikasi saat ini draf, antrean dan checkpoint masih disimpan di `localStorage`; migrasi SQLite terdaftar di Tauri, tetapi repository SQLite native dan vault belum dihubungkan ke Composer. Adapter live masih skeleton dan tombol produksi dinonaktifkan.
+Dry-Run tidak memanggil API platform dan tidak menghasilkan tautan posting asli. Draf, antrean dan checkpoint masih disimpan di `localStorage`; repository SQLite native dan vault belum dihubungkan ke Composer. Upload massal di Composer tetap simulasi. Pilot YouTube lokal terpisah tersedia di halaman Akun sesuai [panduan pilot](docs/YOUTUBE_PILOT.md).
 
 Jalankan `npm test` untuk tes Copy Engine, matriks, antrean dan server. `python docs/SQLITE_SMOKE.py` memeriksa SQLite baru dan upgrade v1 yang berisi data. Jika ada database native yang sudah menjalankan `002_pro_v2.sql` versi sebelumnya, jangan timpa riwayat migrasi produksi: verifikasi checksum dan siapkan migrasi lanjutan yang kompatibel sebelum rilis.
 

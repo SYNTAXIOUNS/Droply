@@ -70,7 +70,7 @@ export function AccountsView({
       <div className="droply-card p-4 flex items-start gap-3 bg-blue-500/[0.06] border-blue-500/20">
         <ShieldCheck className="w-5 h-5 text-blue-300 shrink-0 mt-0.5" />
         <div className="text-xs text-slate-300 leading-relaxed">
-          <span className="font-semibold text-white">Akun di bawah hanya untuk simulasi.</span>{' '}
+          <span className="font-semibold text-white">Daftar akun demo</span>{' '}
           Akun demo tidak terhubung ke Instagram, TikTok, atau YouTube.
         </div>
       </div>

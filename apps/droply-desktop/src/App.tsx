@@ -12,6 +12,8 @@ import {
   type ComposerProSubmitPayload
 } from './components/ComposerProView';
 import { AccountsView } from './components/AccountsView';
+import { YouTubePilotPanel } from './components/YouTubePilotPanel';
+import { getLocalPilotUrl, YOUTUBE_CALLBACK } from './lib/youtubePilot';
 import { MentionVaultView } from './components/MentionVaultView';
 import { QueueHistoryView } from './components/QueueHistoryView';
 import { SettingsLicenseView } from './components/SettingsLicenseView';
@@ -36,7 +38,7 @@ import { createBatchRecords } from './lib/batchRecords';
 import type { DryRunScenario } from './lib/uploadEngine/adapter';
 
 export function App() {
-  const [activeTab, setActiveTab] = useState<NavTab>('composer');
+  const [activeTab, setActiveTab] = useState<NavTab>(() => window.location.pathname === YOUTUBE_CALLBACK ? 'accounts' : 'composer');
   const [db, setDb] = useState<LocalDatabaseSnapshot>(() => loadDatabase());
   const [settings, setSettings] = useState<DesktopSettings>(() => loadSettings());
   const [toast, setToast] = useState<string | null>(null);
@@ -50,6 +52,8 @@ export function App() {
   const deviceId = useMemo(() => getOrCreateDeviceId(), []);
   const runtimeInfo = useMemo(() => getRuntimeInfo(), []);
   const runtimeLabel = useMemo(() => getRuntimeBadgeLabel(runtimeInfo), [runtimeInfo]);
+  const pilotUrl = import.meta.env.DEV && !runtimeInfo.isTauri && getLocalPilotUrl(window.location.origin)
+    ? getLocalPilotUrl(settings.serverUrl) : null;
 
 
   useEffect(() => {
@@ -407,6 +411,7 @@ export function App() {
             />
           )}
 
+          {pilotUrl && <div hidden={activeTab !== 'accounts'} className="mb-5"><YouTubePilotPanel key={pilotUrl} serverUrl={pilotUrl} /></div>}
           {activeTab === 'accounts' && (
             <AccountsView
               workspaces={db.workspaces}

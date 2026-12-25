@@ -233,7 +233,7 @@ export interface OAuthStartRequest {
   codeChallenge: string;
   codeChallengeMethod: 'S256';
   state: string;
-  redirectMode?: 'deep_link' | 'loopback';
+  redirectMode?: 'deep_link' | 'loopback' | 'web_callback';
   loopbackPort?: number;
 }
 

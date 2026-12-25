@@ -51,6 +51,7 @@ export function createServerClient(baseUrl: string) {
       ok: boolean;
       version: string;
       providers: Record<Platform, boolean>;
+      youtubePilot?: boolean;
       ai?: { enabled: boolean; provider: string; defaultModel: string };
     }> {
       const res = await fetch(`${cleanBase}/health`);
@@ -59,7 +60,7 @@ export function createServerClient(baseUrl: string) {
 
     async startOAuth(
       platform: Platform,
-      redirectMode: 'deep_link' | 'loopback' = 'deep_link'
+      redirectMode: 'deep_link' | 'loopback' | 'web_callback' = 'deep_link'
     ): Promise<OAuthStartResponse & { codeVerifier: string; state: string }> {
       const pkce = await generateBrowserPkcePair();
       const res = await fetch(`${cleanBase}/auth/${platform}/start`, {

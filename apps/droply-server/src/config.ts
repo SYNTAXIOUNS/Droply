@@ -6,6 +6,7 @@ export interface ServerConfig {
   publicBaseUrl: string;
   corsOrigins: string[];
   desktopDeepLink: string;
+  youtubePilot: boolean;
   tokenEncryptionKey: Buffer;
   licenseSigningSecret: string;
   dataFilePath: string;
@@ -73,6 +74,7 @@ export function loadConfig(): ServerConfig {
       .map((s) => s.trim())
       .filter(Boolean),
     desktopDeepLink: process.env.DESKTOP_DEEP_LINK ?? 'droply://auth/callback',
+    youtubePilot: !isProd && process.env.DROPLY_ENABLE_YOUTUBE_PILOT === 'true',
     tokenEncryptionKey: parseEncryptionKey(process.env.TOKEN_ENCRYPTION_KEY, isProd),
     licenseSigningSecret: signingSecret ?? 'droply-dev-license-signing-secret-do-not-use-in-prod',
     dataFilePath: process.env.DATA_FILE_PATH ?? './data/droply-server.json',

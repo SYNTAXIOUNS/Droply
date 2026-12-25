@@ -39,7 +39,7 @@ export function buildAuthorizationPlan(
       'scope',
       'https://www.googleapis.com/auth/youtube.upload https://www.googleapis.com/auth/youtube.readonly'
     );
-    url.searchParams.set('access_type', 'offline');
+    url.searchParams.set('access_type', config.youtubePilot ? 'online' : 'offline');
     url.searchParams.set('prompt', 'consent');
     url.searchParams.set('state', providerState);
     url.searchParams.set('code_challenge', codeChallenge);
@@ -126,9 +126,10 @@ export async function exchangeCodeWithProvider(
       items?: Array<{ id: string; snippet?: { title?: string; customUrl?: string } }>;
     };
     const channel = chData.items?.[0];
+    if (!chRes.ok || !channel?.id) throw new Error('Google tidak mengembalikan channel YouTube untuk akun ini.');
     return {
       platform: 'youtube',
-      providerUserId: channel?.id ?? 'unknown-yt',
+      providerUserId: channel.id,
       displayName: channel?.snippet?.title ?? 'YouTube Channel',
       handle: channel?.snippet?.customUrl ?? '@youtube',
       accessToken: data.access_token,

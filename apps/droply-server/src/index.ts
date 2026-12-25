@@ -9,7 +9,7 @@ async function main() {
   await store.init();
 
   const app = createApp(config, store);
-  serve({ fetch: app.fetch, port: config.port }, (info) => {
+  serve({ fetch: app.fetch, port: config.port, hostname: config.youtubePilot ? '127.0.0.1' : undefined }, (info) => {
     console.log(`[droply-server] listening on http://localhost:${info.port}`);
     console.log(`[droply-server] mode=${config.nodeEnv}, demoKeys=${config.demoLicenseKeys.length}`);
   });
