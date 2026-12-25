@@ -1,0 +1,31 @@
+name: Droply Windows installer
+
+on:
+  push:
+    branches: ['release/windows-pilot']
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  installer:
+    runs-on: windows-2025
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+      - uses: dtolnay/rust-toolchain@stable
+      - run: npm ci
+      - run: npm run build:windows
+      - name: Smoke test installer and deep-link registration
+        shell: pwsh
+        run: ./scripts/Test-WindowsInstaller.ps1
+      - uses: actions/upload-artifact@v4
+        with:
+          name: Droply-Windows-x64
+          path: apps/droply-desktop/src-tauri/target/release/bundle/nsis/*-setup.exe
+          if-no-files-found: error
+          retention-days: 30

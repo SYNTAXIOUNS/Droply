@@ -53,7 +53,8 @@ Droply/
 
 - `staging`: demo untuk pratinjau dan simulasi antrean, tanpa OAuth atau publikasi live dari UI.
 - `main`: rilis yang lolos review. GitHub Actions menjalankan tes dan build tanpa kredensial.
-- `release/youtube-pilot`: kandidat uji satu video YouTube Private. Ikuti [panduan konfigurasi pilot](docs/YOUTUBE_PILOT.md).
+- `release/youtube-pilot`: uji upload YouTube Private via web lokal. Ikuti [panduan pilot web](docs/YOUTUBE_PILOT.md).
+- `release/windows-pilot`: installer Windows x64 untuk uji koneksi YouTube. Ikuti [panduan Windows](docs/WINDOWS_PILOT.md).
 
 ## Cara Menjalankan
 

@@ -54,13 +54,13 @@ export function createServerClient(baseUrl: string) {
       youtubePilot?: boolean;
       ai?: { enabled: boolean; provider: string; defaultModel: string };
     }> {
-      const res = await fetch(`${cleanBase}/health`);
+      const res = await fetch(`${cleanBase}/health`, { cache: 'no-store', redirect: 'error', signal: AbortSignal.timeout(5000) });
       return parseResponse(res);
     },
 
     async startOAuth(
       platform: Platform,
-      redirectMode: 'deep_link' | 'loopback' | 'web_callback' = 'deep_link'
+      redirectMode: 'deep_link' | 'loopback' | 'web_callback' | 'windows_callback' = 'deep_link'
     ): Promise<OAuthStartResponse & { codeVerifier: string; state: string }> {
       const pkce = await generateBrowserPkcePair();
       const res = await fetch(`${cleanBase}/auth/${platform}/start`, {

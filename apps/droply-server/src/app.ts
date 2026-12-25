@@ -1,5 +1,6 @@
 import { Hono } from 'hono';
 import { cors } from 'hono/cors';
+import { html } from 'hono/html';
 import { bodyLimit } from 'hono/body-limit';
 import { MAX_PILOT_BYTES, pilotOrigin, PilotError, uploadPrivateVideo, YouTubePilotSessions } from './youtubePilot.js';
 import { z } from 'zod';
@@ -39,7 +40,7 @@ const START_AUTH_SCHEMA = z.object({
   codeChallenge: z.string().min(43).max(128),
   codeChallengeMethod: z.literal('S256'),
   state: z.string().min(16).max(128),
-  redirectMode: z.enum(['deep_link', 'loopback', 'web_callback']).optional().default('deep_link'),
+  redirectMode: z.enum(['deep_link', 'loopback', 'web_callback', 'windows_callback']).optional().default('deep_link'),
   loopbackPort: z.number().int().min(1024).max(65535).optional()
 });
 
@@ -134,7 +135,7 @@ export function createApp(config: ServerConfig, store: ServerStore) {
   );
 
   app.use('/auth/*', createRateLimiter(30, 60_000));
-  app.use('/auth/*', bodyLimit({ maxSize: 16 * 1024 }));
+  app.use('/auth/*', bodyLimit({ maxSize: 16 * 1024, onError: (c) => c.json(jsonError('BODY_TOO_LARGE', 'Permintaan OAuth terlalu besar.'), 413) }));
   app.use('/pilot/*', async (c, next) => {
     if (!pilotOrigin(config, c.req.header('Origin'))) return c.json(jsonError('PILOT_DISABLED', 'Pilot YouTube hanya tersedia di browser lokal yang diizinkan.'), 403);
     c.header('Cache-Control', 'no-store');
@@ -145,6 +146,7 @@ export function createApp(config: ServerConfig, store: ServerStore) {
     return c.json({ disconnected: true });
   });
   app.post('/pilot/youtube/upload', async (c) => {
+    if (c.req.header('Origin') === 'http://tauri.localhost') return c.json(jsonError('CONNECT_ONLY', 'Build Windows ini hanya untuk uji koneksi.'), 403);
     const session = pilot.get(c.req.header('Authorization')?.replace(/^Bearer /, '') ?? '', c.req.header('Origin')!);
     if (!session) return c.json(jsonError('PILOT_SESSION_EXPIRED', 'Hubungkan kembali akun YouTube.'), 401);
     if (session.busy) return c.json(jsonError('PILOT_BUSY', 'Satu upload sudah berjalan.'), 409);
@@ -273,8 +275,10 @@ export function createApp(config: ServerConfig, store: ServerStore) {
       );
     }
 
-    const webOrigin = parsed.data.redirectMode === 'web_callback' ? pilotOrigin(config, c.req.header('Origin')) : undefined;
-    if (parsed.data.redirectMode === 'web_callback' && (!webOrigin || platform !== 'youtube' || !config.google.clientSecret)) {
+    const desktopPilot = parsed.data.redirectMode === 'windows_callback';
+    const isPilot = desktopPilot || parsed.data.redirectMode === 'web_callback';
+    const webOrigin = isPilot ? pilotOrigin(config, c.req.header('Origin')) : undefined;
+    if (isPilot && (!webOrigin || (webOrigin === 'http://tauri.localhost') !== desktopPilot || platform !== 'youtube' || !config.google.clientSecret)) {
       return c.json(jsonError('PILOT_DISABLED', 'Pilot YouTube belum diaktifkan untuk origin ini.'), 403);
     }
     const providerState = randomToken(24);
@@ -339,17 +343,22 @@ export function createApp(config: ServerConfig, store: ServerStore) {
       tx.redirectMode === 'loopback' && tx.loopbackPort
         ? `http://127.0.0.1:${tx.loopbackPort}/callback`
         : config.desktopDeepLink;
-    const webOrigin = tx.redirectMode === 'web_callback' ? pilotOrigin(config, tx.webOrigin) : undefined;
-    if (tx.redirectMode === 'web_callback' && !webOrigin) return c.text('Pilot tidak aktif.', 403);
+    const desktopPilot = tx.redirectMode === 'windows_callback';
+    const isPilot = desktopPilot || tx.redirectMode === 'web_callback';
+    const webOrigin = isPilot ? pilotOrigin(config, tx.webOrigin) : undefined;
+    if (isPilot && (!webOrigin || (webOrigin === 'http://tauri.localhost') !== desktopPilot)) return c.text('Pilot tidak aktif.', 403);
     c.header('Cache-Control', 'no-store');
     c.header('Referrer-Policy', 'no-referrer');
-    const target = new URL(webOrigin ? `${webOrigin}/oauth/callback` : redirectBase);
+    const target = new URL(desktopPilot ? 'droply://auth/callback' : webOrigin ? `${webOrigin}/oauth/callback` : redirectBase);
+    const returnToApp = () => desktopPilot
+      ? c.html(html`<!doctype html><html lang="id"><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><title>Kembali ke Droply</title><main><h1>Kembali ke Droply</h1><p>Klik tautan lalu izinkan browser membuka Droply untuk menyelesaikan koneksi.</p><p><a href="${target.href}">Buka Droply</a></p></main></html>`)
+      : c.redirect(target.toString(), 302);
     target.searchParams.set('platform', platform);
     target.searchParams.set('state', tx.desktopState);
 
     if (providerError || !code) {
-      target.searchParams.set('error', providerError ?? 'missing_code');
-      return c.redirect(target.toString(), 302);
+      target.searchParams.set('error', 'access_not_granted');
+      return returnToApp();
     }
 
     try {
@@ -377,11 +386,11 @@ export function createApp(config: ServerConfig, store: ServerStore) {
       });
 
       target.searchParams.set('handoff_code', handoffCode);
-      return c.redirect(target.toString(), 302);
-    } catch (err) {
-      console.error(`[oauth:${platform}] exchange failed:`, (err as Error).message);
+      return returnToApp();
+    } catch {
+      console.warn(`[oauth:${platform}] Provider tidak menyelesaikan koneksi.`);
       target.searchParams.set('error', 'token_exchange_failed');
-      return c.redirect(target.toString(), 302);
+      return returnToApp();
     }
   });
 

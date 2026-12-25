@@ -52,8 +52,10 @@ export function App() {
   const deviceId = useMemo(() => getOrCreateDeviceId(), []);
   const runtimeInfo = useMemo(() => getRuntimeInfo(), []);
   const runtimeLabel = useMemo(() => getRuntimeBadgeLabel(runtimeInfo), [runtimeInfo]);
-  const pilotUrl = import.meta.env.DEV && !runtimeInfo.isTauri && getLocalPilotUrl(window.location.origin)
-    ? getLocalPilotUrl(settings.serverUrl) : null;
+  const windowsPilot = runtimeInfo.isTauri && runtimeInfo.platform === 'windows';
+  const pilotUrl = windowsPilot ? 'http://127.0.0.1:8787' :
+    import.meta.env.DEV && !runtimeInfo.isTauri && getLocalPilotUrl(window.location.origin) ? getLocalPilotUrl(settings.serverUrl) : null;
+  const showAccounts = useCallback(() => setActiveTab('accounts'), []);
 
 
   useEffect(() => {
@@ -411,7 +413,7 @@ export function App() {
             />
           )}
 
-          {pilotUrl && <div hidden={activeTab !== 'accounts'} className="mb-5"><YouTubePilotPanel key={pilotUrl} serverUrl={pilotUrl} /></div>}
+          {pilotUrl && <div hidden={activeTab !== 'accounts'} className="mb-5"><YouTubePilotPanel key={pilotUrl} serverUrl={pilotUrl} windows={windowsPilot} onReturn={showAccounts} /></div>}
           {activeTab === 'accounts' && (
             <AccountsView
               workspaces={db.workspaces}

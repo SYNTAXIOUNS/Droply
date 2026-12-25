@@ -1,12 +1,12 @@
 {
   "$schema": "https://schema.tauri.app/config/2",
   "productName": "Droply",
-  "version": "0.1.0",
+  "version": "0.1.1",
   "identifier": "id.droply.desktop",
   "build": {
-    "beforeDevCommand": "npm run dev",
+    "beforeDevCommand": "npm run --prefix ../.. dev:desktop",
     "devUrl": "http://localhost:5173",
-    "beforeBuildCommand": "npm run build",
+    "beforeBuildCommand": "npm run --prefix ../.. build:desktop",
     "frontendDist": "../dist"
   },
   "app": {
@@ -17,11 +17,11 @@
         "height": 840,
         "minWidth": 1024,
         "minHeight": 700,
-        "backgroundColor": "#0A0B1A"
+        "backgroundColor": "#111419"
       }
     ],
     "security": {
-      "csp": "default-src 'self' asset: http://asset.localhost blob: data:; connect-src 'self' http://localhost:8787 https://*.googleapis.com https://*.facebook.com https://open.tiktokapis.com https://*.classai.id; media-src 'self' blob: asset: http://asset.localhost;"
+      "csp": "default-src 'self' asset: http://asset.localhost blob: data:; connect-src 'self' http://localhost:8787 http://127.0.0.1:8787 https://*.googleapis.com https://*.facebook.com https://open.tiktokapis.com https://*.classai.id; media-src 'self' blob: asset: http://asset.localhost;"
     }
   },
   "plugins": {
@@ -36,6 +36,7 @@
   },
   "bundle": {
     "active": true,
-    "targets": "all"
+    "targets": "nsis",
+    "icon": ["icons/icon.ico", "icons/icon.png"]
   }
 }

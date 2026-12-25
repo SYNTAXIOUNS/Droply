@@ -10,7 +10,7 @@ export interface OAuthTransactionRecord {
   desktopCodeChallenge: string;
   providerState: string;
   providerCodeVerifier?: string;
-  redirectMode: 'deep_link' | 'loopback' | 'web_callback';
+  redirectMode: 'deep_link' | 'loopback' | 'web_callback' | 'windows_callback';
   webOrigin?: string;
   loopbackPort?: number;
   expiresAt: number;

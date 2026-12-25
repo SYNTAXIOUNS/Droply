@@ -10,6 +10,7 @@
     "sql:allow-execute",
     "sql:allow-select",
     "deep-link:default",
-    "opener:default"
+    "deep-link:allow-is-registered",
+    { "identifier": "opener:allow-open-url", "allow": [{ "url": "https://accounts.google.com/**" }] }
   ]
 }

@@ -1,4 +1,6 @@
 import { createServerClient } from './serverClient';
+import { getCurrent, isRegistered, onOpenUrl } from '@tauri-apps/plugin-deep-link';
+import { openUrl } from '@tauri-apps/plugin-opener';
 
 const pendingKey = 'droply_youtube_oauth_pending';
 export const YOUTUBE_CALLBACK = '/oauth/callback';
@@ -19,27 +21,67 @@ export function getLocalPilotUrl(value: string): string | null {
   return null;
 }
 
-export async function startPilotLogin(serverUrl: string) {
-  const result = await createServerClient(serverUrl).startOAuth('youtube', 'web_callback');
+export async function startPilotLogin(serverUrl: string, windows = false) {
+  if (windows && !await isRegistered('droply')) {
+    throw new Error('Windows belum mendaftarkan tautan Droply. Pasang aplikasi melalui file setup.exe.');
+  }
+  const result = await createServerClient(serverUrl).startOAuth('youtube', windows ? 'windows_callback' : 'web_callback');
   const url = new URL(result.authorizationUrl);
   if (url.origin !== 'https://accounts.google.com') throw new Error('Alamat login Google tidak valid.');
   sessionStorage.setItem(pendingKey, JSON.stringify({ state: result.state, verifier: result.codeVerifier, expiresAt: result.expiresAt, serverUrl }));
-  window.location.assign(url.href);
+  if (windows) {
+    try { await openUrl(url.href); }
+    catch (error) { sessionStorage.removeItem(pendingKey); throw error; }
+  } else {
+    window.location.assign(url.href);
+  }
+}
+
+export function cancelPilotLogin() {
+  sessionStorage.removeItem(pendingKey);
+}
+
+export function parseWindowsPilotUrl(value: string): URLSearchParams | null {
+  try {
+    const url = new URL(value);
+    return url.protocol === 'droply:' && url.host === 'auth' && url.pathname === '/callback' &&
+      !url.username && !url.password && !url.hash && url.searchParams.get('platform') === 'youtube' ? url.searchParams : null;
+  } catch { return null; }
+}
+
+export async function listenForWindowsPilot(handler: (params: URLSearchParams) => void) {
+  const receive = (urls: string[]) => {
+    for (const url of urls) {
+      const params = parseWindowsPilotUrl(url);
+      if (params) handler(params);
+    }
+  };
+  const stop = await onOpenUrl(receive);
+  try { receive(await getCurrent() ?? []); }
+  catch (error) { stop(); throw error; }
+  return stop;
 }
 
 export async function finishPilotLogin(serverUrl: string): Promise<YouTubePilotSession | null> {
   if (window.location.pathname !== YOUTUBE_CALLBACK) return null;
   const params = new URLSearchParams(window.location.search);
   window.history.replaceState(null, '', '/');
+  return exchangePilotCallback(serverUrl, params);
+}
+
+export async function exchangePilotCallback(serverUrl: string, params: URLSearchParams): Promise<YouTubePilotSession> {
   const pending = JSON.parse(sessionStorage.getItem(pendingKey) ?? 'null') as {
     state: string; verifier: string; expiresAt: number; serverUrl: string;
   } | null;
-  sessionStorage.removeItem(pendingKey);
-  const handoffCode = params.get('handoff_code');
-  if (!pending || pending.serverUrl !== serverUrl || pending.expiresAt <= Date.now() || pending.state !== params.get('state') ||
-    params.get('platform') !== 'youtube' || !handoffCode || params.has('error')) {
-    throw new Error('Koneksi YouTube dibatalkan atau sesi login sudah habis. Hubungkan kembali akun.');
+  if (!pending || pending.serverUrl !== serverUrl || pending.expiresAt <= Date.now() || pending.state !== params.get('state') || params.get('platform') !== 'youtube') {
+    throw new Error('Sesi login tidak cocok atau sudah habis. Mulai lagi dari Droply.');
   }
+  cancelPilotLogin();
+  if (params.get('error') === 'token_exchange_failed') {
+    throw new Error('Google tidak mengembalikan koneksi channel. Periksa YouTube Data API, kredensial, dan channel akun Google.');
+  }
+  const handoffCode = params.get('handoff_code');
+  if (!handoffCode || params.has('error')) throw new Error('Izin YouTube tidak diberikan atau login dibatalkan.');
   return request<YouTubePilotSession>(`${serverUrl}/auth/youtube/exchange`, {
     method: 'POST', headers: { 'Content-Type': 'application/json' },
     body: JSON.stringify({ handoffCode, state: pending.state, codeVerifier: pending.verifier })

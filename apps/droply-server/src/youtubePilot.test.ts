@@ -114,3 +114,36 @@ test('OAuth callback exchanges into a local session and uploads one private vide
   assert.equal((await app.request('/pilot/youtube/upload', { method: 'POST', headers, body: form })).status, 401);
   assert.equal(calls.length, 4);
 });
+
+
+test('Windows OAuth hands back an origin-bound session with no provider token or upload', async (t) => {
+  t.mock.method(globalThis, 'fetch', async (input: string | URL) => {
+    if (String(input) === 'https://oauth2.googleapis.com/token') return Response.json({ access_token: providerToken, expires_in: 3600, scope: 'https://www.googleapis.com/auth/youtube.upload' });
+    assert.match(String(input), /\/youtube\/v3\/channels\?/);
+    return Response.json({ items: [{ id: 'test-windows-channel', snippet: { title: 'Windows Channel' } }] });
+  });
+  const win = 'http://tauri.localhost';
+  const config = settings();
+  const app = createApp({ ...config, corsOrigins: [...config.corsOrigins, win] }, new ServerStore(null, []));
+  const { body, state, codeVerifier } = oauthInput();
+  const desktop = { ...body, redirectMode: 'windows_callback' };
+  assert.equal((await app.request('/auth/youtube/start', post(desktop))).status, 403);
+  const started = await app.request('/auth/youtube/start', post(desktop, win));
+  assert.equal(started.status, 200);
+  const authorization = new URL((await started.json()).authorizationUrl);
+  const callback = await app.request(`/auth/youtube/callback?code=provider-test-code&state=${authorization.searchParams.get('state')}`);
+  assert.equal(callback.status, 200);
+  assert.equal(callback.headers.get('Cache-Control'), 'no-store');
+  const page = await callback.text();
+  assert.doesNotMatch(page, new RegExp(providerToken));
+  const deepLink = new URL(page.match(/href="(droply:[^"]+)"/)![1].replace(/&amp;/g, '&'));
+  assert.equal(deepLink.host + deepLink.pathname, 'auth/callback');
+  const payload = { codeVerifier, state, handoffCode: deepLink.searchParams.get('handoff_code') };
+  assert.equal((await app.request('/auth/youtube/exchange', post(payload))).status, 403);
+  const exchange = await app.request('/auth/youtube/exchange', post(payload, win));
+  assert.equal(exchange.status, 200);
+  const session = await exchange.json();
+  assert.equal(session.channel.name, 'Windows Channel');
+  assert.doesNotMatch(JSON.stringify(session), new RegExp(providerToken));
+  assert.equal((await app.request('/pilot/youtube/upload', { method: 'POST', headers: { Origin: win, Authorization: `Bearer ${session.sessionId}` } })).status, 403);
+});

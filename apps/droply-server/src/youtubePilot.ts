@@ -8,6 +8,7 @@ const UPLOAD_ENDPOINT = 'https://www.googleapis.com/upload/youtube/v3/videos?upl
 
 export function pilotOrigin(config: ServerConfig, origin: string | undefined): string | undefined {
   if (!config.youtubePilot || config.nodeEnv === 'production' || !origin || !config.corsOrigins.includes(origin)) return;
+  if (origin === 'http://tauri.localhost') return origin;
   try {
     const url = new URL(origin);
     if (url.origin === origin && url.protocol === 'http:' && ['localhost', '127.0.0.1'].includes(url.hostname)) return origin;

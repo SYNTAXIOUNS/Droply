@@ -12,6 +12,7 @@
     "build:shared": "npm run build --workspace=@droply/shared",
     "dev:desktop": "npm run build:contracts && npm run build:shared && npm run dev --workspace=@droply/desktop",
     "build:desktop": "npm run build:contracts && npm run build:shared && npm run build --workspace=@droply/desktop",
+    "build:windows": "npm run tauri --workspace=@droply/desktop -- build --bundles nsis",
     "dev:server": "npm run dev --workspace=@droply/server",
     "build:server": "npm run build:contracts && npm run build:shared && npm run build --workspace=@droply/server",
     "build": "npm run build:contracts && npm run build:shared && npm run build --workspace=@droply/server && npm run build --workspace=@droply/desktop",
