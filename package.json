@@ -1,0 +1,28 @@
+{
+  "name": "droply-monorepo",
+  "private": true,
+  "version": "0.1.0",
+  "description": "Droply - Upload 1 video pendek ke Instagram Reels, TikTok, dan YouTube Shorts sekaligus.",
+  "workspaces": [
+    "packages/*",
+    "apps/*"
+  ],
+  "scripts": {
+    "build:contracts": "npm run build --workspace=@droply/contracts",
+    "build:shared": "npm run build --workspace=@droply/shared",
+    "dev:desktop": "npm run build:contracts && npm run build:shared && npm run dev --workspace=@droply/desktop",
+    "build:desktop": "npm run build:contracts && npm run build:shared && npm run build --workspace=@droply/desktop",
+    "dev:server": "npm run dev --workspace=@droply/server",
+    "build:server": "npm run build:contracts && npm run build:shared && npm run build --workspace=@droply/server",
+    "build": "npm run build:contracts && npm run build:shared && npm run build --workspace=@droply/server && npm run build --workspace=@droply/desktop",
+    "typecheck": "npm run build:contracts && npm run build:shared && npm run typecheck --workspace=@droply/server && npm run typecheck --workspace=@droply/desktop",
+    "test:shared": "npm run build:shared && npm run test --workspace=@droply/shared",
+    "test:server": "npm run build:contracts && npm run test --workspace=@droply/server",
+    "test:orchestrator": "npm run build:shared && tsx --test apps/droply-desktop/src/lib/uploadEngine/orchestrator.test.ts",
+    "test:matrix": "npm run build:contracts && npm run build:shared && tsx --test apps/droply-desktop/src/lib/batchMatrix.test.ts",
+    "test": "npm run test:shared && npm run test:orchestrator && npm run test:matrix && npm run test:server"
+  },
+  "engines": {
+    "node": ">=20.0.0"
+  }
+}

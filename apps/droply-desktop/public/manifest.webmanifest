@@ -1,0 +1,21 @@
+{
+  "name": "Droply — Multi-Platform Video Publisher",
+  "short_name": "Droply",
+  "description": "Ruang kerja publikasi untuk menyiapkan video, mengelola akun, dan memantau antrean.",
+  "start_url": "/",
+  "scope": "/",
+  "display": "standalone",
+  "orientation": "portrait-primary",
+  "background_color": "#111419",
+  "theme_color": "#3859D8",
+  "lang": "id",
+  "icons": [
+    {
+      "src": "/icons/droply-icon.svg",
+      "sizes": "any",
+      "type": "image/svg+xml",
+      "purpose": "any maskable"
+    }
+  ],
+  "categories": ["productivity", "social", "photo"]
+}

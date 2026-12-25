@@ -1,0 +1,31 @@
+# Dependencies
+node_modules/
+dist/
+build/
+.turbo/
+
+# Environment & secrets
+.env
+.env.*
+!.env.example
+note.txt
+*.p12
+*.pfx
+*.db
+*.db-shm
+*.db-wal
+*.key
+*.pem
+
+# Tauri / Rust
+apps/droply-desktop/src-tauri/target/
+
+# Server local data
+apps/droply-server/data/
+
+# OS / Editor
+.DS_Store
+Thumbs.db
+*.log
+.vscode/*
+!.vscode/extensions.json
